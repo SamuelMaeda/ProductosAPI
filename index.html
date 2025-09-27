@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Productos</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; }
+        input, textarea, select { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; }
+        button { padding: 10px 15px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background-color: #0056b3; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background-color: #f8f9fa; }
+        .actions button { margin-right: 5px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Gestión de Productos</h1>
+        
+        <!-- Formulario para agregar/editar productos -->
+        <div id="productForm">
+            <h2 id="formTitle">Agregar Producto</h2>
+            <form id="formProducto">
+                <input type="hidden" id="productId">
+                <div class="form-group">
+                    <label for="nombre">Nombre:</label>
+                    <input type="text" id="nombre" required>
+                </div>
+                <div class="form-group">
+                    <label for="descripcion">Descripción:</label>
+                    <textarea id="descripcion" required></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="precio">Precio:</label>
+                    <input type="number" id="precio" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label for="stock">Stock:</label>
+                    <input type="number" id="stock" required>
+                </div>
+                <div class="form-group">
+                    <label for="categoria">Categoría:</label>
+                    <input type="text" id="categoria" required>
+                </div>
+                <button type="submit" id="btnGuardar">Guardar Producto</button>
+                <button type="button" id="btnCancelar" style="display: none;">Cancelar</button>
+            </form>
+        </div>
+
+        <!-- Lista de productos -->
+        <div id="productList">
+            <h2>Lista de Productos</h2>
+            <table id="tablaProductos">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre</th>
+                        <th>Descripción</th>
+                        <th>Precio</th>
+                        <th>Stock</th>
+                        <th>Categoría</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tbodyProductos">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'https://localhost:7000/api/Productos'; // Cambia el puerto según tu configuración
+
+        // Cargar productos al iniciar
+        document.addEventListener('DOMContentLoaded', cargarProductos);
+
+        // Manejar envío del formulario
+        document.getElementById('formProducto').addEventListener('submit', guardarProducto);
+        document.getElementById('btnCancelar').addEventListener('click', cancelarEdicion);
+
+        async function cargarProductos() {
+            try {
+                const response = await fetch(API_URL);
+                const productos = await response.json();
+                mostrarProductos(productos);
+            } catch (error) {
+                console.error('Error al cargar productos:', error);
+            }
+        }
+
+        function mostrarProductos(productos) {
+            const tbody = document.getElementById('tbodyProductos');
+            tbody.innerHTML = '';
+
+            productos.forEach(producto => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${producto.id}</td>
+                    <td>${producto.nombre}</td>
+                    <td>${producto.descripcion}</td>
+                    <td>$${producto.precio}</td>
+                    <td>${producto.stock}</td>
+                    <td>${producto.categoria}</td>
+                    <td class="actions">
+                        <button onclick="editarProducto(${producto.id})">Editar</button>
+                        <button onclick="eliminarProducto(${producto.id})">Eliminar</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function guardarProducto(e) {
+            e.preventDefault();
+
+            const producto = {
+                id: document.getElementById('productId').value || 0,
+                nombre: document.getElementById('nombre').value,
+                descripcion: document.getElementById('descripcion').value,
+                precio: parseFloat(document.getElementById('precio').value),
+                stock: parseInt(document.getElementById('stock').value),
+                categoria: document.getElementById('categoria').value
+            };
+
+            try {
+                let response;
+                if (producto.id === 0) {
+                    // Nuevo producto
+                    response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(producto)
+                    });
+                } else {
+                    // Editar producto existente
+                    response = await fetch(`${API_URL}/${producto.id}`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(producto)
+                    });
+                }
+
+                if (response.ok) {
+                    limpiarFormulario();
+                    cargarProductos();
+                }
+            } catch (error) {
+                console.error('Error al guardar producto:', error);
+            }
+        }
+
+        async function editarProducto(id) {
+            try {
+                const response = await fetch(`${API_URL}/${id}`);
+                const producto = await response.json();
+
+                document.getElementById('productId').value = producto.id;
+                document.getElementById('nombre').value = producto.nombre;
+                document.getElementById('descripcion').value = producto.descripcion;
+                document.getElementById('precio').value = producto.precio;
+                document.getElementById('stock').value = producto.stock;
+                document.getElementById('categoria').value = producto.categoria;
+
+                document.getElementById('formTitle').textContent = 'Editar Producto';
+                document.getElementById('btnCancelar').style.display = 'inline-block';
+            } catch (error) {
+                console.error('Error al cargar producto para editar:', error);
+            }
+        }
+
+        async function eliminarProducto(id) {
+            if (confirm('¿Está seguro de que desea eliminar este producto?')) {
+                try {
+                    const response = await fetch(`${API_URL}/${id}`, {
+                        method: 'DELETE'
+                    });
+
+                    if (response.ok) {
+                        cargarProductos();
+                    }
+                } catch (error) {
+                    console.error('Error al eliminar producto:', error);
+                }
+            }
+        }
+
+        function cancelarEdicion() {
+            limpiarFormulario();
+            document.getElementById('formTitle').textContent = 'Agregar Producto';
+            document.getElementById('btnCancelar').style.display = 'none';
+        }
+
+        function limpiarFormulario() {
+            document.getElementById('formProducto').reset();
+            document.getElementById('productId').value = '';
+        }
+    </script>
+</body>
+</html>
